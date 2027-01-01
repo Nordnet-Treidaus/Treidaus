@@ -6,6 +6,26 @@ from ui_parts import render_add_and_chart
 from calc_engine import FX, get_curr, calc, load_one, analyze_market
 
 st.set_page_config(page_title="Nordnet Treidausseuloja", layout="wide")
+
+# --- PIN-KOODISUOJAUS ---
+PIN_KOODI = "1705"
+
+if "auth_ok" not in st.session_state:
+    st.session_state.auth_ok = False
+
+if not st.session_state.auth_ok:
+    st.title("🔒 Nordnet Treidausseuloja")
+    st.markdown("Syötä pääsykoodi (PIN) jatkaaksesi:")
+    pin_in = st.text_input("PIN-koodi", type="password", max_chars=8)
+    if st.button("Avaa sovellus", type="primary"):
+        if pin_in == PIN_KOODI:
+            st.session_state.auth_ok = True
+            st.rerun()
+        else:
+            st.error("Väärä PIN-koodi.")
+    st.stop()
+
+# --- VARSINAINEN OHJELMA ---
 PFILE = "oma_salkku.json"
 ACCOUNTS = ["Olavi", "Oscar", "Elisabeth"]
 
@@ -36,7 +56,7 @@ def info_risk():
 
 @st.dialog("📊 Graafin selitykset")
 def info_chart():
-    st.markdown("**Oranssi:** SMA 50 | **Sininen:** SMA 200 | **Punainen:** Stop Loss | **Vihreä:** Take Profit.")
+    st.markdown("**Oranssi:** Keskiarvo 50 pv | **Sininen:** Keskiarvo 200 pv | **Punainen:** Stop Loss | **Vihreä:** Take Profit.")
 
 st.sidebar.header("⚙️ Asetukset & Salkut")
 active_acc = st.sidebar.selectbox("Aktiivinen treidisalkku", ACCOUNTS, help="Valitse kenen salkun pääomalla ostomäärät lasketaan.")
@@ -56,16 +76,16 @@ st.sidebar.info(f"**{active_acc}:** Max tappio **{max_risk:.0f} €** | Max osto
 
 st.title("📈 Nordnet Treidausseuloja")
 b1, b2, b3, b4, b5 = st.columns([1.2, 1.2, 1.3, 1.1, 1.4])
-if b1.button("ℹ️ Milloin ostaa?", use_container_width=True, help="Avaa ohjeen ostosignaaleista"): info_buy()
-if b2.button("ℹ️ Milloin myydä?", use_container_width=True, help="Avaa ohjeen myyntisignaaleista"): info_sell()
-if b3.button("ℹ️ Kulut & koko", use_container_width=True, help="Avaa ohjeen välityspalkkioista ja positiokoosta"): info_risk()
-if b4.button("ℹ️ Graafi", use_container_width=True, help="Avaa graafin viivojen selitykset"): info_chart()
-if b5.button("🔄 Päivitä kurssit", type="primary", use_container_width=True, help="Hakee tuoreimmat kurssitiedot"): st.cache_data.clear()
+if b1.button("ℹ️ Milloin ostaa?", use_container_width=True): info_buy()
+if b2.button("ℹ️ Milloin myydä?", use_container_width=True): info_sell()
+if b3.button("ℹ️ Kulut & koko", use_container_width=True): info_risk()
+if b4.button("ℹ️ Graafi", use_container_width=True): info_chart()
+if b5.button("🔄 Päivitä kurssit", type="primary", use_container_width=True): st.cache_data.clear()
 
 st.divider()
 sc1, sc2 = st.columns([2.5, 1])
 sc1.subheader("💼 Omat salkut (Milloin myydä?)")
-view_acc = sc2.selectbox("Näytä salkku", ["Kaikki salkut"] + ACCOUNTS, label_visibility="collapsed", help="Suodata näkyviin vain tietyn henkilön salkku.")
+view_acc = sc2.selectbox("Näytä salkku", ["Kaikki salkut"] + ACCOUNTS, label_visibility="collapsed")
 p_items = load_p()
 tot_val, tot_pnl, alert_cnt = 0.0, 0.0, 0
 
@@ -100,7 +120,7 @@ if p_items:
         st.dataframe(pd.DataFrame(p_rows).drop(columns=["ID"]), use_container_width=True, hide_index=True)
         dc1, dc2 = st.columns([3, 1])
         sel_d = dc1.selectbox("Poista myyty", [f"{r['ID']}: [{r['Salkku']}] {r['Yhtiö (Tunnus)']}" for r in p_rows], label_visibility="collapsed")
-        if dc2.button("🗑️ Merkitse myydyksi", use_container_width=True, help="Poistaa myydyn kohteen salkkuseurannasta"):
+        if dc2.button("🗑️ Merkitse myydyksi", use_container_width=True):
             p_items.pop(int(sel_d.split(":")[0])); save_p(p_items); st.rerun()
 else:
     st.info("Ei seurannassa olevia ostoja. Lisää ostos alla olevasta lomakkeesta.")
@@ -112,7 +132,7 @@ res, hist_map = analyze_market(tickers, max_risk, max_pos_eur, comm, atr_m, rr)
 
 if res:
     df_res = pd.DataFrame(res).sort_values(by=["Pisteet", "RSI_raw"], ascending=[False, True])
-    f_opt = st.selectbox("Näytä kohteet", ["Kaikki kohteet", "Vain ostoehdotukset (🟢 / 🟡)", "Vain vahvat ostot (🟢)"], help="Suodata taulukosta vain parhaat ostokohteet.")
+    f_opt = st.selectbox("Näytä kohteet", ["Kaikki kohteet", "Vain ostoehdotukset (🟢 / 🟡)", "Vain vahvat ostot (🟢)"])
     df_disp = df_res[df_res["Pisteet"] >= 1] if f_opt == "Vain ostoehdotukset (🟢 / 🟡)" else (df_res[df_res["Pisteet"] >= 3] if f_opt == "Vain vahvat ostot (🟢)" else df_res)
     st.dataframe(df_disp[["Ehdotus", "Yhtiö (Tunnus)", "Kurssi", "Trendi", "Suositusmäärä", "Stop Loss / Take Profit", "Perustelut"]], use_container_width=True, hide_index=True)
     render_add_and_chart(df_res, hist_map, p_items, save_p, ACCOUNTS, active_acc, info_chart)
