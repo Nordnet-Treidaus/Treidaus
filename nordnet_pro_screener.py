@@ -8,7 +8,7 @@ from calc_engine import FX, get_curr, calc, load_one, analyze_market
 st.set_page_config(page_title="Nordnet Treidausseuloja", layout="wide")
 
 # --- PIN-KOODISUOJAUS ---
-PIN_KOODI = "1705"
+PIN_KOODI = "0290"
 
 if "auth_ok" not in st.session_state:
     st.session_state.auth_ok = False
